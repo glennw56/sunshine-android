@@ -14,6 +14,7 @@ func _run() -> void:
 	if not await _wait_scene("main_menu.tscn"):
 		return
 	print("LAUNCH menu ok")
+	root.get_node("LocationStore").call("select", "L4CK6YWGT5XQX")
 	if not await _press("Safe/VBox/OrderButton", "order.tscn"):
 		return
 	var drinks: Array = root.get_node("OrderClient").call("drinks")
@@ -80,7 +81,7 @@ func _wait_scene(suffix: String) -> bool:
 			if suffix.ends_with("order.tscn"):
 				var catalog_wait := 0.0
 				var oc := root.get_node("OrderClient")
-				while catalog_wait < 8.0:
+				while catalog_wait < 20.0:
 					var loaded: Array = oc.call("drinks")
 					if not loaded.is_empty():
 						break

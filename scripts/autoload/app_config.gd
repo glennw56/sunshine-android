@@ -8,6 +8,7 @@ const WARM_SCENES: PackedStringArray = [
 	"res://scenes/explore/explore_3d.tscn",
 	"res://scenes/explore/customize.tscn",
 	"res://scenes/loyalty/loyalty.tscn",
+	"res://scenes/store/store_info.tscn",
 ]
 
 const GOOGLE_TEST_APP_ID := "ca-app-pub-3940256099942544~3347511713"
@@ -138,7 +139,13 @@ func order_url() -> String:
 
 
 func menu_api() -> String:
-	return order_base_url + "/order/api/menu"
+	var url := order_base_url + "/order/api/menu"
+	var location_id := ""
+	if LocationStore:
+		location_id = LocationStore.selected_or_default()
+	if location_id != "":
+		url += "?location_id=" + location_id.uri_encode()
+	return url
 
 
 func square_online_origin() -> String:
@@ -150,23 +157,46 @@ func square_commerce_links() -> String:
 	return square_online_origin() + "/app/website/cms/api/v1/sites/30aacb50-1317-11ef-ad4f-279b7b292d3d/commerce-links"
 
 
+func square_store_site_root() -> String:
+	return (
+		"https://cdn5.editmysite.com/app/store/api/v28/editor/users/149698726"
+		+ "/sites/159839133986356010"
+	)
+
+
+func square_store_locations() -> String:
+	## Public Square Online locations: address, phone, pickup / business hours.
+	return square_store_site_root() + "/store-locations"
+
+
+func square_store_location(location_id: String = "") -> String:
+	var lid := location_id.strip_edges()
+	if lid == "" and LocationStore:
+		lid = LocationStore.selected_or_default()
+	if lid == "":
+		lid = "L4CK6YWGT5XQX"
+	return square_store_locations() + "/" + lid.uri_encode()
+
+
+func square_location_id() -> String:
+	if LocationStore:
+		return LocationStore.selected_or_default()
+	return "L4CK6YWGT5XQX"
+
+
 func square_store_catalog() -> String:
 	## Published Square Online storefront catalog (Fastly-cached /v28/editor).
 	## Each product includes price.low_subunits — commerce-links does not.
 	return (
-		"https://cdn5.editmysite.com/app/store/api/v28/editor/users/149698726"
-		+ "/sites/159839133986356010/store-locations/L4CK6YWGT5XQX/products"
-		+ "?per_page=100&include=images,options,modifiers&cache-version=2026-03-25"
+		square_store_location()
+		+ "/products?per_page=100&include=images,options,modifiers&cache-version=2026-03-25"
 	)
 
 
 func square_store_categories() -> String:
 	## Live Square Online category names (Drink, Sweet, Savory, Bread, Merch).
 	## Subcategory ids are not in this payload — see OrderClient.
-	return (
-		"https://cdn5.editmysite.com/app/store/api/v28/editor/users/149698726"
-		+ "/sites/159839133986356010/store-locations/L4CK6YWGT5XQX/categories"
-	)
+	return square_store_location() + "/categories"
 
 
 func checkout_api() -> String:
