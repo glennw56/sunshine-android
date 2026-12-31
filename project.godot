@@ -16,8 +16,8 @@ permissions/access_network_state=true
 [application]
 
 config/name="Sunshine's Bakery"
-config/description="FOSS Godot 4 app for Sunshine's Bakery (Irondale): live Square-backed ordering, staff-tip rewarded ads, and a walkable low-poly shop."
-config/version="0.1.81"
+config/description="FOSS Godot 4 app for Sunshine's Bakery (Irondale and Trussville): live Square-backed ordering, staff-tip rewarded ads, and a walkable low-poly shop."
+config/version="0.1.82"
 run/main_scene="res://scenes/account/login.tscn"
 config/features=PackedStringArray("4.3", "Mobile")
 config/icon="res://assets/branding/sunshine-logo-girl.jpg"
@@ -29,6 +29,7 @@ OrderClient="*res://scripts/autoload/order_client.gd"
 NoticeService="*res://scripts/autoload/notice_service.gd"
 AdTipService="*res://scripts/autoload/ad_tip_service.gd"
 GameSave="*res://scripts/autoload/game_save.gd"
+LocationStore="*res://scripts/autoload/location_store.gd"
 AccountClient="*res://scripts/autoload/account_client.gd"
 ProfileStore="*res://scripts/autoload/profile_store.gd"
 ExploreNet="*res://scripts/autoload/explore_net.gd"

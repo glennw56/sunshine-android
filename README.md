@@ -1,7 +1,8 @@
 # Sunshine’s Bakery (FOSS Android)
 
 Godot **4.3+** (MIT) app for [Sunshine’s Bakery](http://sunshinebakeshop.com/),
-2231 1st Ave S, Irondale AL 35210.
+Irondale (2231 1st Ave S, Irondale AL 35210) and Trussville (101 Beech St Ste 103, Trussville AL 35173).
+The phone remembers the chosen Square location. Hours and phone come from Square Online location data.
 
 Sideload an APK first. Play Store comes later. No secrets in this repo.
 

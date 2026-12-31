@@ -14,6 +14,7 @@ func _run() -> void:
 	if not await _wait_scene("main_menu.tscn"):
 		return
 	print("LAUNCH menu ok")
+	root.get_node("LocationStore").call("select", "L4CK6YWGT5XQX")
 	if not await _press("Safe/VBox/OrderButton", "order.tscn"):
 		return
 	var drinks: Array = root.get_node("OrderClient").call("drinks")

@@ -289,10 +289,13 @@ func login_or_signup(phone: String, join_loyalty: bool = true) -> Dictionary:
 	var e164 := normalize_phone(phone)
 	if e164 == "":
 		return {"ok": false, "error": "Enter a US phone number (10 digits)."}
-	var body := JSON.stringify({
+	var login_body := {
 		"phone": e164,
 		"join_loyalty": join_loyalty,
-	})
+	}
+	if LocationStore:
+		login_body["location_id"] = LocationStore.selected_or_default()
+	var body := JSON.stringify(login_body)
 	var result := {}
 	for url in _login_post_urls():
 		result = await _request_json(url, HTTPClient.METHOD_POST, body, false)

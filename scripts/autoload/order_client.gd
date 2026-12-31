@@ -35,7 +35,7 @@ const PHOTO_TIMEOUT := 8.0
 const HTTP_TIMEOUT := 12.0
 const DRINKS_TIMEOUT := 8.0
 const STORE_TIMEOUT := 8.0
-const CLIENT_UA := "SunshineBakery/0.1.58"
+const CLIENT_UA := "SunshineBakery/0.1.82"
 const IRONDALE_LOCATION := "L4CK6YWGT5XQX"
 ## Live Square Online MENU_CATEGORY ids (sampled 2026-09-20 from
 ## /store-locations/L4CK6YWGT5XQX/categories). Parent is "2231 Store Menu".
@@ -198,6 +198,8 @@ func restore_cached_menu() -> bool:
 	var cached: Dictionary = GameSave.cached_square_menu
 	if cached.is_empty() or str(cached.get("source", "")) != "square":
 		return false
+	if not _cached_menu_matches_location(cached):
+		return false
 	var list: Variant = cached.get("drinks", [])
 	if not list is Array or (list as Array).is_empty():
 		return false
@@ -214,10 +216,59 @@ func remember_successful_menu() -> void:
 	GameSave.cached_square_menu = {
 		"source": "square",
 		"pay_mode": pay_mode(),
-		"location": str(menu.get("location", "Irondale")),
+		"location": str(menu.get("location", LocationStore.short_name() if LocationStore else "Irondale")),
+		"location_id": str(menu.get("location_id", LocationStore.selected_or_default() if LocationStore else IRONDALE_LOCATION)),
 		"drinks": drinks().duplicate(true),
 	}
 	GameSave.persist()
+
+
+func on_location_changed() -> void:
+	## A store switch must not keep the other location's catalog or cart.
+	menu = {}
+	_last_menu_fingerprint = ""
+	_last_fetch_result = {}
+	used_fallback = false
+	_menu_fetching = false
+	_store_enriching = false
+	clear_cart()
+	restore_cached_menu()
+	preload_menu()
+
+
+func _selected_location_id() -> String:
+	if LocationStore:
+		return LocationStore.selected_or_default()
+	return IRONDALE_LOCATION
+
+
+func _selected_location_name() -> String:
+	if LocationStore:
+		return LocationStore.short_name()
+	return "Irondale"
+
+
+func _cached_menu_matches_location(cached: Dictionary) -> bool:
+	var want := _selected_location_id()
+	var got_id := str(cached.get("location_id", "")).strip_edges()
+	if got_id != "":
+		return got_id == want
+	var loc := str(cached.get("location", "")).strip_edges().to_lower()
+	if loc == "":
+		return want == IRONDALE_LOCATION
+	return loc.find(_selected_location_name().to_lower()) >= 0
+
+
+func _drinks_payload_matches_location(data: Dictionary) -> bool:
+	var want := _selected_location_id()
+	var got_id := str(data.get("location_id", data.get("locationId", ""))).strip_edges()
+	if got_id != "":
+		return got_id == want
+	var loc := str(data.get("location", "")).strip_edges().to_lower()
+	if loc == "":
+		## Older bakery-drinks omitted location_id and always meant Irondale.
+		return want == IRONDALE_LOCATION
+	return loc.find(_selected_location_name().to_lower()) >= 0
 
 
 func fetch_menu() -> Dictionary:
@@ -244,12 +295,20 @@ func fetch_menu() -> Dictionary:
 	)
 	var list: Array = []
 	var pay_mode_live := "off"
-	var location := "Irondale"
+	var location := _selected_location_name()
 	if drinks_res.get("ok", false) and drinks_res.get("data") is Dictionary:
 		var data: Dictionary = drinks_res["data"]
 		pay_mode_live = str(data.get("pay_mode", "square"))
-		location = str(data.get("location", location))
-		list = _rows_from_drinks_payload(data)
+		if _drinks_payload_matches_location(data):
+			location = str(data.get("location", location))
+			list = _rows_from_drinks_payload(data)
+		else:
+			print(
+				"MENU drinks API location mismatch want=",
+				_selected_location_id(),
+				" got=",
+				data.get("location_id", data.get("location", ""))
+			)
 	print(
 		"MENU drinks API msec=",
 		Time.get_ticks_msec() - started,
@@ -430,6 +489,7 @@ func _publish_menu(list: Array, pay_mode_live: String, location: String) -> void
 		"source": "square",
 		"pay_mode": pay_mode_live,
 		"location": location,
+		"location_id": _selected_location_id(),
 		"drinks": normalized,
 	})
 	var fp := menu_fingerprint(next_menu)
@@ -756,8 +816,9 @@ func _square_store_items(payload: Dictionary) -> Array:
 		var item_name := str(entry.get("name", "")).strip_edges()
 		if item_name == "":
 			continue
+		var square_oid := str(entry.get("square_id", entry.get("id", ""))).strip_edges()
 		var item := {
-			"id": str(entry.get("site_product_id", entry.get("square_id", item_name))),
+			"id": square_oid if square_oid != "" else str(entry.get("site_product_id", item_name)),
 			"name": item_name,
 			"category_ids": _category_ids_of(entry),
 			"category": _ui_category(item_name, str(entry.get("category", "")), _category_ids_of(entry)),
@@ -766,7 +827,9 @@ func _square_store_items(payload: Dictionary) -> Array:
 			"offer_source": "square",
 			"square_online": true,
 			"site_link": str(entry.get("site_link", "")),
-			"catalog_object_id": str(entry.get("square_id", "")),
+			"catalog_object_id": square_oid,
+			"square_id": square_oid,
+			"site_product_id": str(entry.get("site_product_id", "")),
 			"defaults": _defaults_from_entry(entry),
 			"groups": _square_groups_from_entry(entry),
 		}
@@ -1532,11 +1595,23 @@ func square_cart_items() -> Array:
 		if not item is Dictionary:
 			continue
 		var drink := drink_by_id(str(item.get("id", "")))
-		if drink.is_empty() or bool(drink.get("square_online", false)):
+		if drink.is_empty():
 			continue
+		## Square Online rows are checkout-eligible when Square sent a catalog id.
+		## bakery-drinks still prices Irondale drinks; other stores need location_id
+		## honored server-side. We still POST the chosen location_id.
+		if bool(drink.get("square_online", false)):
+			var catalog_id := str(drink.get("catalog_object_id", drink.get("square_id", drink.get("id", "")))).strip_edges()
+			if catalog_id == "":
+				continue
 		if not has_square_price(drink):
 			continue
-		out.append(item)
+		var row: Dictionary = item.duplicate(true)
+		var checkout_id := str(drink.get("catalog_object_id", drink.get("id", item.get("id", "")))).strip_edges()
+		if checkout_id != "":
+			row["id"] = checkout_id
+			row["catalog_object_id"] = checkout_id
+		out.append(row)
 	return out
 
 
@@ -1550,6 +1625,7 @@ func checkout_payload() -> Dictionary:
 		"pickup": str(cart.get("pickup", "to-go")),
 		"items": line_items,
 		"tip": checkout_tip(),
+		"location_id": _selected_location_id(),
 	}
 	if GameSave.square_customer_id != "":
 		payload["customer_id"] = GameSave.square_customer_id
@@ -1570,6 +1646,7 @@ func checkout() -> Dictionary:
 			"url": last_checkout_url,
 		}
 	var payload := checkout_payload()
+	print("CHECKOUT location_id=", payload.get("location_id", ""), " items=", (payload.get("items", []) as Array).size())
 	var result := await _request_json(AppConfig.checkout_api(), HTTPClient.METHOD_POST, JSON.stringify(payload))
 	if result.get("ok", false):
 		var data: Dictionary = result.get("data", {})

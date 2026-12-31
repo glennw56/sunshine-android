@@ -73,7 +73,7 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.965, 0.918, 1)
 theme_override_font_sizes/font_size = 26
-text = "Irondale, Alabama"
+text = "Irondale or Trussville"
 horizontal_alignment = 1
 
 [node name="Orders" type="PanelContainer" parent="Safe/VBox"]
@@ -116,6 +116,12 @@ custom_minimum_size = Vector2(0, 84)
 layout_mode = 2
 theme_override_font_sizes/font_size = 26
 text = "ORDER"
+
+[node name="StoreButton" type="Button" parent="Safe/VBox"]
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "STORE INFO"
 
 [node name="PreviousOrdersButton" type="Button" parent="Safe/VBox"]
 custom_minimum_size = Vector2(0, 72)
