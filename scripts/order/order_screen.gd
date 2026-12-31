@@ -57,6 +57,10 @@ var _selected_category: String = "all"
 
 func _ready() -> void:
 	## Straight into the kiosk. No full-screen Loading menu cover.
+	if not LocationStore.has_selection():
+		LocationStore.continue_to_order = true
+		AppConfig.go("res://scenes/store/store_info.tscn")
+		return
 	BakeryTheme.hide_loading_cover(self)
 	BakeryTheme.apply(self)
 	_back.theme_type_variation = "SecondaryButton"
@@ -64,6 +68,8 @@ func _ready() -> void:
 	_photo_fallback = load("res://assets/generated/menu/no_photo.png")
 	_back.pressed.connect(func(): AppConfig.go("res://scenes/main_menu.tscn"))
 	_web.pressed.connect(func(): WebBridge.open_order())
+	_header.gui_input.connect(_on_header_input)
+	_header.mouse_filter = Control.MOUSE_FILTER_STOP
 	_cta.pressed.connect(_on_cta)
 	_clear_cart.pressed.connect(_on_clear_cart)
 	if _search:
@@ -190,7 +196,8 @@ func _set_tab(idx: int) -> void:
 
 func _render() -> void:
 	var hello := AccountClient.hello_line()
-	_header.text = hello if hello != "" else "Order"
+	var place: String = LocationStore.short_name()
+	_header.text = (hello if hello != "" else "Order") + " · " + place
 	for i in _tabs.get_child_count():
 		var btn := _tabs.get_child(i) as Button
 		if btn:
@@ -421,6 +428,8 @@ func _render_menu() -> void:
 		_refresh_cart_bar()
 		return
 	_clear_menu_rows()
+	_add_label("Ordering from %s" % LocationStore.short_name(), BakeryTheme.SIZE_TITLE, BakeryTheme.WINE)
+	_add_label(LocationStore.address_line(), BakeryTheme.SIZE_BODY, BakeryTheme.MUTED)
 	_group_catalog()
 	_render_jumps()
 	_drawn_fp = OrderClient.menu_fingerprint()
@@ -849,6 +858,18 @@ func _render_detail() -> void:
 func _render_cart() -> void:
 	_detail_drink = {}
 	_add_label("Your order", BakeryTheme.SIZE_TITLE, BakeryTheme.WINE)
+	_add_label("Pickup at %s" % LocationStore.short_name(), BakeryTheme.SIZE_TITLE, BakeryTheme.WINE)
+	_add_label(LocationStore.address_line(), BakeryTheme.SIZE_BODY, BakeryTheme.INK)
+	var change := Button.new()
+	change.text = "Change store"
+	change.theme_type_variation = "SecondaryButton"
+	change.custom_minimum_size = Vector2(0, 64)
+	change.add_theme_font_size_override("font_size", BakeryTheme.SIZE_BUTTON)
+	change.pressed.connect(func():
+		LocationStore.continue_to_order = true
+		AppConfig.go("res://scenes/store/store_info.tscn")
+	)
+	_content.add_child(change)
 	_add_label("Name for pickup", BakeryTheme.SIZE_BODY, BakeryTheme.INK)
 	var name := LineEdit.new()
 	name.text = str(OrderClient.cart.get("name", ""))
@@ -1225,6 +1246,12 @@ func _retry_square_menu() -> void:
 		_render()
 	else:
 		_show_menu_error(str(result.get("error", "Square catalog unavailable.")))
+
+
+func _on_header_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		LocationStore.continue_to_order = true
+		AppConfig.go("res://scenes/store/store_info.tscn")
 
 
 func _on_cta() -> void:

@@ -7,6 +7,7 @@ const StorefrontPhoto := preload("res://scripts/ui/storefront_photo.gd")
 @onready var _title: Label = $Safe/VBox/Title
 @onready var _orders: PanelContainer = $Safe/VBox/Orders
 @onready var _order: Button = $Safe/VBox/OrderButton
+@onready var _store: Button = $Safe/VBox/StoreButton
 @onready var _previous: Button = $Safe/VBox/PreviousOrdersButton
 @onready var _donate: Button = $Safe/VBox/DonateButton
 @onready var _tip: Button = $Safe/VBox/TipButton
@@ -28,6 +29,8 @@ func _ready() -> void:
 	_style_storefront()
 	_account.theme_type_variation = "SecondaryButton"
 	_order.pressed.connect(_open_order)
+	if _store:
+		_store.pressed.connect(_open_store)
 	_previous.pressed.connect(_on_previous_orders)
 	configure_donate_for_platform(OS.get_name())
 	configure_tip_for_platform(OS.get_name())
@@ -59,6 +62,10 @@ func _style_storefront() -> void:
 		_orders.visible = false
 	_order.custom_minimum_size = Vector2(0, 84)
 	_order.add_theme_font_size_override("font_size", BakeryTheme.SIZE_BUTTON)
+	if _store:
+		_store.theme_type_variation = "SecondaryButton"
+		_store.custom_minimum_size = Vector2(0, 72)
+		_store.add_theme_font_size_override("font_size", BakeryTheme.SIZE_BUTTON)
 	_donate.theme_type_variation = "SecondaryButton"
 	_tip.theme_type_variation = "SecondaryButton"
 	_explore.theme_type_variation = "SecondaryButton"
@@ -67,7 +74,7 @@ func _style_storefront() -> void:
 		_loyalty.theme_type_variation = "SecondaryButton"
 	if _customize:
 		_customize.theme_type_variation = "SecondaryButton"
-	for btn in [_previous, _donate, _tip, _explore, _loyalty, _customize]:
+	for btn in [_store, _previous, _donate, _tip, _explore, _loyalty, _customize]:
 		if btn == null:
 			continue
 		btn.custom_minimum_size = Vector2(0, 72)
@@ -121,21 +128,33 @@ func _open_donate() -> void:
 	AppConfig.go("res://scenes/donate/donate.tscn")
 
 
+func _open_store() -> void:
+	LocationStore.continue_to_order = false
+	AppConfig.go("res://scenes/store/store_info.tscn")
+
+
 func _open_order() -> void:
 	if _order.disabled:
 		return
 	_order.disabled = true
+	if not LocationStore.has_selection():
+		LocationStore.continue_to_order = true
+		AppConfig.go("res://scenes/store/store_info.tscn")
+		return
 	AppConfig.go("res://scenes/order/order.tscn")
 
 
 func _refresh_account_ui() -> void:
 	var hello := AccountClient.hello_line()
+	var place: String = LocationStore.short_name() if LocationStore.has_selection() else "Pick a store"
 	if hello != "":
 		_greeting.text = hello
-		_title.text = AppConfig.bakery_name + " · Irondale"
+		_title.text = AppConfig.bakery_name + " · " + place
 	else:
 		_greeting.text = AppConfig.bakery_name
-		_title.text = "Irondale, Alabama · guest"
+		_title.text = place + ", Alabama · guest" if LocationStore.has_selection() else "Irondale or Trussville · guest"
+	if _store:
+		_store.text = "STORE · " + place.to_upper() if LocationStore.has_selection() else "STORE INFO"
 	if AccountClient.is_logged_in():
 		_account.text = "Log out"
 		if _customize:

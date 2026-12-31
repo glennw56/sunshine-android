@@ -57,6 +57,10 @@ var previous_orders: Array = []
 var open_orders: Array = []
 ## Last successful Square / bakery-drinks catalog. Empty until a live fetch works.
 var cached_square_menu: Dictionary = {}
+## Square location id chosen on this device. Empty until the customer picks a store.
+var selected_location_id: String = ""
+## Last successful Square Online store-location payload (hours, phone, address).
+var cached_square_locations: Dictionary = {}
 var blocked_names: PackedStringArray = []
 ## Session-only so one cookie proj_id cannot score twice.
 var _counted_hit_ids: Dictionary = {}
@@ -455,6 +459,10 @@ func _load() -> void:
 			var cached_drinks: Variant = cached_menu.get("drinks", [])
 			if cached_drinks is Array and not (cached_drinks as Array).is_empty():
 				cached_square_menu = cached_menu
+		selected_location_id = str(parsed.get("selected_location_id", "")).strip_edges()
+		var cached_locs: Variant = parsed.get("cached_square_locations", {})
+		if cached_locs is Dictionary:
+			cached_square_locations = cached_locs
 		if account_mode != "customer" and account_mode != "guest":
 			account_mode = "customer" if square_customer_id != "" else ""
 		var blocked: Variant = parsed.get("blocked_names", [])
@@ -508,6 +516,8 @@ func _save() -> void:
 		"previous_orders": previous_orders,
 		"open_orders": open_orders,
 		"cached_square_menu": cached_square_menu,
+		"selected_location_id": selected_location_id,
+		"cached_square_locations": cached_square_locations,
 		"blocked_names": blocked_names,
 		"throw_cookies": throw_cookies,
 	}
